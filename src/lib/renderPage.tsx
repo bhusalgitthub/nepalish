@@ -1,5 +1,6 @@
 import { StrictMode, type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Analytics } from '@vercel/analytics/react';
 
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import '../index.css';
@@ -25,7 +26,10 @@ export const renderPage = (
   createRoot(rootElement).render(
     <StrictMode>
       <ErrorBoundary>
-        <Page />
+        <>
+          <Page />
+          <Analytics />
+        </>
       </ErrorBoundary>
     </StrictMode>,
   );
