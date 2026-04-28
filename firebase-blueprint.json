@@ -1,0 +1,113 @@
+{
+  "entities": {
+    "PlaceStats": {
+      "title": "Place Statistics",
+      "description": "Aggregated statistics for a specific wonder location.",
+      "type": "object",
+      "properties": {
+        "likeCount": {
+          "type": "integer",
+          "description": "Total number of likes this place has received."
+        },
+        "placeName": {
+          "type": "string",
+          "description": "Name of the place for reference."
+        },
+        "lastUpdated": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["likeCount"]
+    },
+    "UserVote": {
+      "title": "User Vote",
+      "description": "Record of a specific user liking a specific place.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The anonymous UID of the user."
+        },
+        "placeSlug": {
+          "type": "string",
+          "description": "The unique identifier (lat_lng) for the place."
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "placeSlug", "timestamp"]
+    },
+    "KunHoTaStats": {
+      "title": "KunHoTa Statistics",
+      "description": "Aggregated vote counts for a specific debate question.",
+      "type": "object",
+      "properties": {
+        "counts": {
+          "type": "array",
+          "items": { "type": "integer" },
+          "description": "Array of vote counts for each option."
+        },
+        "lastUpdated": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["counts"]
+    },
+    "KunHoTaChoice": {
+      "title": "KunHoTa User Choice",
+      "description": "Record of a user's choice to prevent double voting.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "questionId": { "type": "string" },
+        "optionIndex": { "type": "integer" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "questionId", "optionIndex", "timestamp"]
+    },
+    "Debate": {
+      "title": "Debate Topic",
+      "description": "A top-level debate topic or proposition.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "creatorName": { "type": "string" },
+        "creatorId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "creatorId"]
+    },
+    "DebatePoint": {
+      "title": "Debate Point",
+      "description": "A single argument or reply in a debate.",
+      "type": "object",
+      "properties": {
+        "debateId": { "type": "string" },
+        "text": { "type": "string" },
+        "side": { "type": "string", "enum": ["pro", "con"] },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "upvotes": { "type": "integer" },
+        "downvotes": { "type": "integer" },
+        "replyCount": { "type": "integer" },
+        "parentId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["debateId", "text", "side", "authorId"]
+    }
+  },
+  "firestore": {
+    "/debates/{debateId}": {
+      "schema": "Debate",
+      "description": "Main list of debate topics."
+    },
+    "/debate_points/{pointId}": {
+      "schema": "DebatePoint",
+      "description": "Arguments and counter-arguments for all debates."
+    },
+}

@@ -1,0 +1,104 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function getAuthUid() {
+      return request.auth.uid;
+    }
+
+    function isOwner(authorId) {
+      return isSignedIn() && (authorId == getAuthUid());
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-\\.]+$');
+    }
+
+    // --- Debate Rules ---
+    function isValidDebate(data) {
+      return data.title is string && data.title.size() <= 300
+        && data.category is string && data.category.size() <= 64
+        && data.creatorName is string && data.creatorName.size() <= 128
+        && data.creatorId is string && data.creatorId.size() <= 128;
+    }
+
+    match /debates/{debateId} {
+      allow read: if true;
+      allow create: if isSignedIn()
+        && isValidId(debateId)
+        && isValidDebate(request.resource.data)
+        && request.resource.data.creatorId == getAuthUid()
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if isOwner(resource.data.creatorId);
+    }
+
+    function isValidPoint(data) {
+      return data.debateId is string && data.debateId.size() <= 128
+        && data.text is string && data.text.size() <= 2000
+        && data.side in ['pro', 'con']
+        && data.authorId is string && data.authorId.size() <= 128
+        && data.authorName is string && data.authorName.size() <= 128
+        && (data.parentId == null || (data.parentId is string && data.parentId.size() <= 128));
+    }
+
+    match /debate_points/{pointId} {
+      allow read: if true;
+      allow create: if isSignedIn()
+        && isValidId(pointId)
+        && isValidPoint(request.resource.data)
+        && request.resource.data.authorId == getAuthUid()
+        && request.resource.data.upvotes == 0
+        && request.resource.data.downvotes == 0
+        && request.resource.data.replyCount == 0
+        && request.resource.data.createdAt == request.time;
+      
+      allow update: if isSignedIn()
+        && (
+          // Action: Vote (Individual field increment/decrement)
+          (request.resource.data.diff(resource.data).affectedKeys().hasAny(['upvotes', 'downvotes'])
+           && request.resource.data.upvotes is int
+           && request.resource.data.downvotes is int) ||
+          // Action: Reply Increment (When someone replies)
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['replyCount'])
+           && request.resource.data.replyCount == resource.data.replyCount + 1)
+        );
+      allow delete: if isOwner(resource.data.authorId);
+    }
+
+    // --- KunHoTa Rules ---
+    match /kunhota_stats/{questionId} {
+      allow read: if true;
+      allow create, update: if isSignedIn()
+        && isValidId(questionId)
+        && request.resource.data.counts is list
+        && request.resource.data.lastVoter == getAuthUid()
+        && existsAfter(/databases/$(database)/documents/kunhota_user_choices/$(getAuthUid() + '_' + questionId));
+    }
+
+    match /kunhota_user_choices/{choiceId} {
+      allow read: if isOwner(resource.data.userId);
+      allow create: if isSignedIn()
+        && choiceId == getAuthUid() + '_' + request.resource.data.questionId
+        && request.resource.data.userId == getAuthUid()
+        && !exists(/databases/$(database)/documents/kunhota_user_choices/$(choiceId));
+    }
+    
+    // --- Place Stats (Internal Test) ---
+    match /place_stats/{placeSlug} {
+      allow read: if true;
+      allow write: if false;
+    }
+  }
+}
+
